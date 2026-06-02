@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KK LION AI ULTIMATE</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial;
+    background:#050816;
+    color:white;
+}
+
+.container{max-width:900px;margin:auto;padding:20px;}
+
+.card{
+    background:#0f172a;
+    padding:20px;
+    margin-top:15px;
+    border-radius:12px;
+}
+
+input,button{
+    padding:12px;
+    margin-top:10px;
+    width:100%;
+    border:none;
+    border-radius:10px;
+}
+
+input{background:#1e293b;color:white;}
+
+button{
+    background:linear-gradient(90deg,#00ffcc,#00aaff);
+    font-weight:bold;
+    cursor:pointer;
+}
+
+.result{
+    font-size:45px;
+    text-align:center;
+    margin:10px 0;
+}
+
+.bar{
+    height:10px;
+    background:#111827;
+    border-radius:10px;
+    overflow:hidden;
+}
+
+.fill{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,#00ffcc,#00aaff);
+}
+
+.history{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px;
+}
+
+.item{
+    padding:8px;
+    background:#111827;
+    border-radius:6px;
+    font-size:14px;
+}
+
+.small{color:#00bfff;}
+.big{color:#ffcc00;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>🦁 KK LION AI ULTIMATE</h1>
+
+<!-- LOGIN -->
+<div class="card" id="loginBox">
+<h3>Login</h3>
+<input id="email" placeholder="Email">
+<input id="password" type="password" placeholder="Password">
+<button onclick="login()">LOGIN</button>
+<button onclick="signup()">SIGN UP</button>
+</div>
+
+<!-- MAIN -->
+<div id="app" style="display:none;">
+
+<div class="card">
+<input type="number" id="num" placeholder="Enter number (0-9)">
+<button onclick="add()">ADD RESULT</button>
+<button onclick="predict()">AI PREDICT</button>
+</div>
+
+<div class="card">
+<div class="result" id="prediction">?</div>
+<div id="confidenceText"></div>
+
+<div class="bar">
+<div class="fill" id="fill"></div>
+</div>
+
+<div id="risk"></div>
+</div>
+
+<div class="card">
+<h3>History</h3>
+<div class="history" id="history"></div>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+// 🔥 FIREBASE
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+  projectId: "YOUR_PROJECT",
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+let user=null;
+let data=[];
+let winRate=0;
+
+// ---------------- LOGIN ----------------
+
+function signup(){
+    let e=email.value;
+    let p=password.value;
+
+    db.ref("users/"+btoa(e)).set({
+        email:e,
+        pass:p,
+        data:[]
+    });
+
+    alert("Account Created");
+}
+
+function login(){
+    let e=email.value;
+    let p=password.value;
+
+    db.ref("users/"+btoa(e)).once("value",snap=>{
+        if(!snap.exists()) return alert("No user");
+
+        let u=snap.val();
+        if(u.pass!==p) return alert("Wrong password");
+
+        user=e;
+        data=u.data||[];
+
+        loginBox.style.display="none";
+        app.style.display="block";
+
+        update();
+    });
+}
+
+// ---------------- SAVE ----------------
+
+function save(){
+    db.ref("users/"+btoa(user)).update({
+        data:data
+    });
+}
+
+// ---------------- ADD ----------------
+
+function add(){
+    let v=parseInt(num.value);
+    if(isNaN(v)) return;
+
+    data.unshift(v);
+    save();
+    update();
+}
+
+// ---------------- AI ENGINE ----------------
+
+function predict(){
+
+    if(data.length<3) return alert("Need more data");
+
+    let scores=[];
+
+    for(let i=0;i<10;i++){
+
+        let freq=data.filter(x=>x===i).length;
+        let last=data.lastIndexOf(i);
+        let miss=last===-1?data.length:data.length-last;
+
+        let score=(freq*2)+(miss*1.7);
+
+        scores.push({num:i,score});
+    }
+
+    scores.sort((a,b)=>b.score-a.score);
+
+    let best=scores[0].num;
+
+    // 🔥 SMART CONFIDENCE (not random only)
+    let diff = scores[0].score - scores[1].score;
+    let confidence = Math.min(95, Math.floor(55 + diff*6));
+
+    let risk = confidence<70 ? "⚠ HIGH RISK - SKIP" : "✅ SAFE SIGNAL";
+
+    // winrate simulation (learning style)
+    winRate = (winRate + (confidence>70?1:-1));
+    if(winRate<0) winRate=0;
+
+    prediction.innerText = best;
+    confidenceText.innerText = "Confidence: "+confidence+"%";
+    risk.innerText = risk;
+
+    fill.style.width = confidence+"%";
+}
+
+// ---------------- UI ----------------
+
+function update(){
+
+    history.innerHTML="";
+
+    data.slice(0,40).forEach(n=>{
+        let d=document.createElement("div");
+        d.className="item "+(n<=4?"small":"big");
+        d.innerText=n;
+        history.appendChild(d);
+    });
+}
+
+</script>
+
+</body>
+</html>
